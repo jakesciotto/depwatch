@@ -1,6 +1,7 @@
 services:
   depwatch:
     build: .
+    init: true
     env_file: .env
     user: "1000:1000"
     volumes:
