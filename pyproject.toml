@@ -8,10 +8,10 @@ license-files = ["LICENSE"]
 authors = [{ name = "Jake Sciotto" }]
 requires-python = ">=3.12"
 dependencies = [
-  "httpx>=0.28,<1",
+  "httpx>=0.29.0,<1",
   "anthropic>=1.4,<2",
   "pydantic>=2,<3",
-  "pyyaml>=6,<7",
+  "pyyaml>=6.0.4,<7",
   "apscheduler>=3.11,<4",
 ]
 
@@ -22,7 +22,7 @@ Repository = "https://github.com/jakesciotto/depwatch"
 depwatch = "depwatch.cli:main"
 
 [dependency-groups]
-dev = ["pytest>=9,<10"]
+dev = ["pytest>=9.2.0,<10"]
 
 [build-system]
 requires = ["hatchling"]

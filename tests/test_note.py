@@ -106,3 +106,29 @@ def test_advisory_section_reports_repo_errors():
     text = note.render_advisory_section(date(2026, 9, 16), [], OK, {"acme/recall": "git fetch failed"})
     assert "- fetch failed: recall: git fetch failed" in text
     assert "No new advisories." not in text
+
+
+def test_fallback_summary_skips_release_note_headers():
+    f = F(raw="### 12.3.0\n\nDropped Python 3.9.\nMore text.")
+    text = note.line(f, JudgeReport(tier1_available=False, tier2_available=False, tier2_capped=0))
+    assert "Dropped Python 3.9." in text and "###" not in text
+
+
+def test_dev_releases_collapse_into_one_line_after_patches():
+    fs = [F(package="vitest", current="3.2.0", target="4.0.0", severity="major", dev=True),
+          F(package="@types/node", current="22.0.0", target="22.0.1", severity="patch", dev=True),
+          F(package="eslint", current="9.0.0", target="9.1.0", severity="minor", dev=True),
+          F(package="hono", current="4.6.1", target="4.7.0", severity="minor"),
+          F(package="typescript", current="5.6.3", target="5.6.4", severity="patch")]
+    text = note.render_digest("2026-W37", GEN, 1, fs, OK, 0, {})
+    assert "- Patches: typescript (1).\n- Dev: vitest (major), eslint (minor), @types/node (3).\n" in text
+    assert "vitest 3.2.0 -> 4.0.0" not in text and "[hono 4.6.1 -> 4.7.0]" in text
+
+
+def test_dev_collapse_keeps_the_sections_of_earlier_repos():
+    fs = [F(repo="acme/easton-duels", package="hono", current="4.6.1", target="4.7.0", severity="minor"),
+          F(repo="acme/portfolio", package="prettier", current="3.9.6", target="3.9.8", severity="patch", dev=True)]
+    text = note.render_digest("2026-W39", GEN, 2, fs, OK, 0, {})
+    assert "## easton-duels\n" in text and "[hono 4.6.1 -> 4.7.0]" in text
+    assert "## portfolio\n" in text and "- Dev: prettier (1).\n" in text
+    assert "\n\nprettier\n" not in text
