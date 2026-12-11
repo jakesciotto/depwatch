@@ -47,7 +47,7 @@ repo = "you/notes"
 depwatch serve
 ```
 
-Or clone, copy `.env.example` to `.env`, and `docker compose up -d`.
+Or clone, copy `.env.example` to `.env`, and `docker compose up -d`. The compose file sets `init: true`: `git fetch` detaches an auto-maintenance child, and without an init process to reap it, each one stays a zombie.
 
 Summaries and breakage reads need a model. `config.example.toml` shows the two optional sections.
 
