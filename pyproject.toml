@@ -9,7 +9,7 @@ authors = [{ name = "Jake Sciotto" }]
 requires-python = ">=3.12"
 dependencies = [
   "httpx>=0.29.0,<1",
-  "anthropic>=1.4,<2",
+  "anthropic>=2.14.0,<3",
   "pydantic>=2.14.4,<3",
   "pyyaml>=6.0.4,<7",
   "apscheduler>=3.11,<4",
