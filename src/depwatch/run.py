@@ -1,6 +1,7 @@
 import logging
 from dataclasses import dataclass, replace
 from datetime import datetime
+from functools import partial
 from pathlib import Path
 from typing import Callable
 from zoneinfo import ZoneInfo
@@ -8,10 +9,11 @@ from zoneinfo import ZoneInfo
 import httpx
 
 from . import advisories, judge, landed, note, releases
-from .config import Config
+from .config import Config, ConfigError
 from .github import GitHub
 from .models import Finding
 from .notify import Notifier
+from .osv import OSV
 from .registry import Registry
 from .repos import RepoError, Repos
 from .state import State
@@ -34,6 +36,7 @@ class Services:
     notifier: Notifier
     now: Callable[[], datetime]
     http: httpx.Client | None = None
+    osv: OSV | None = None
 
     def close(self) -> None:
         self.state.close()
@@ -59,7 +62,7 @@ def build_services(cfg: Config) -> Services:
         tier2=_build_tier2(cfg, http),
         vault=Vault(repos, cfg.vault_repo, cfg.vault_folder, cfg.committer_name, cfg.committer_email),
         notifier=Notifier(http, cfg.ntfy_topic),
-        now=lambda: datetime.now(tz), http=http,
+        now=lambda: datetime.now(tz), http=http, osv=OSV(http) if cfg.osv else None,
     )
 
 
@@ -78,12 +81,14 @@ def _collect(s: Services, feeds: tuple[str, ...]) -> Collected:
             path = s.repos.sync(repo)
             head = s.repos.head(path)
             c.checkouts[repo] = path
+            ignored = partial(s.config.ignored, repo)
             if "landed" in feeds:
-                c.findings += landed.collect(repo, path, s.repos, s.state.head(repo), head)
+                c.findings += landed.collect(repo, path, s.repos, s.state.head(repo), head, ignored=ignored)
             if "releases" in feeds:
-                c.findings += releases.collect(repo, path, s.registry, s.github, s.state)
+                c.findings += releases.collect(repo, path, s.registry, s.github, s.state, ignored=ignored,
+                                               collapse_dev=s.config.collapse_dev)
             if "advisories" in feeds:
-                c.findings += advisories.collect(repo, s.github, s.state)
+                c.findings += advisories.collect(repo, path, s.github, s.osv, s.state)
             c.heads[repo] = head
         except Exception as e:
             log.warning("repo %s: %s", repo, e)
@@ -119,7 +124,13 @@ def _finish(s: Services, c: Collected, kind: str, rel_path: str, build, message:
     return published[-1] if published else text
 
 
+def _require_vault(s: Services, dry_run: bool) -> None:
+    if not dry_run and not s.config.vault_repo:
+        raise ConfigError("no [vault] repo configured, set one or use --dry-run")
+
+
 def digest(s: Services, dry_run: bool) -> str:
+    _require_vault(s, dry_run)
     now = s.now()
     week = note.week_id(now.date())
     rel_path = note.note_path(s.config.vault_folder, now.date())
@@ -138,6 +149,7 @@ def digest(s: Services, dry_run: bool) -> str:
 
 
 def advisory(s: Services, dry_run: bool) -> str:
+    _require_vault(s, dry_run)
     now = s.now()
     week = note.week_id(now.date())
     rel_path = note.note_path(s.config.vault_folder, now.date())
